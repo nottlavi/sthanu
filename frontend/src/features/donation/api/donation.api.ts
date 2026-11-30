@@ -12,3 +12,9 @@ export async function uploadCert(file: File) {
   });
   return response.data;
 }
+
+export async function getUserLogs() {
+  const response = await apiClient.get("/donation/my-logs");
+
+  return response.data;
+}

@@ -12,40 +12,50 @@ import {
   FileCheck,
   X,
   Lock,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import { uploadCert } from "../api/donation.api";
+import {
+  useUploadCertificate,
+  useUserDonations,
+} from "../hooks/useUserDonation";
 
 export default function DonationLogView() {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { data, isLoading } = useUserDonations();
+  const { mutate: uploadCertificate, isPending: isUploading } =
+    useUploadCertificate();
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 5;
 
   // DUMMY STATE for previewing medical cooldown (Replace with real data later)
   const isCooldownActive = false;
   const cooldownDaysRemaining = 42;
 
-  // DUMMY SUBMISSIONS for UI preview (Replace with real history later)
-  const dummyHistory = [
-    {
-      id: "1",
-      din: "ERK/2026/89412",
-      donorName: "John Doe",
-      donatedAt: "2026-08-14",
-      license: "AFMC-PUNE-01",
-      status: "SUCCESS",
-      message: "Success: Logged Donation",
-    },
-    {
-      id: "2",
-      din: "ERK/2026/72019",
-      donorName: "John Doe",
-      donatedAt: "2026-07-02",
-      license: null,
-      status: "FAILED",
-      message:
-        "Medical Cooldown Active: Next eligible donation date is 2026-09-30.",
-    },
-  ];
+  const logs = (data as any)?.items || [];
+  const totalPages = Math.max(1, Math.ceil(logs.length / ITEMS_PER_PAGE));
+  const paginatedLogs = logs.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE,
+  );
+
+  const formatDate = (dateString?: string | null) => {
+    if (!dateString || dateString.startsWith("0001")) return "N/A";
+    try {
+      const d = new Date(dateString);
+      return isNaN(d.getTime())
+        ? "N/A"
+        : d.toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          });
+    } catch {
+      return "N/A";
+    }
+  };
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -75,12 +85,16 @@ export default function DonationLogView() {
     }
   };
 
-  const handleUpload = async () => {
-    if (!selectedFile) return;
+  const handleUpload = () => {
+    if (!selectedFile || isUploading) return;
 
-    const res = await uploadCert(selectedFile);
-
-    console.log(res);
+    uploadCertificate(selectedFile, {
+      onSettled: () => {
+        setSelectedFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        setCurrentPage(1);
+      },
+    });
   };
 
   return (
@@ -230,11 +244,21 @@ export default function DonationLogView() {
 
             <button
               type="button"
-              className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40 cursor-pointer"
+              disabled={isUploading}
+              className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40 cursor-pointer"
               onClick={handleUpload}
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>VERIFY & LOG DONATION</span>
+              {isUploading ? (
+                <>
+                  <Clock className="w-3.5 h-3.5 animate-spin" />
+                  <span>VERIFYING...</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>VERIFY & LOG DONATION</span>
+                </>
+              )}
             </button>
           </div>
         )}
@@ -242,58 +266,149 @@ export default function DonationLogView() {
 
       {/* Recent Submissions Feed */}
       <div className="w-full flex flex-col gap-2.5 pt-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 px-1">
-          SUBMISSION LOG
-        </span>
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+            SUBMISSION LOG
+          </span>
+          {logs.length > 0 && (
+            <span className="text-[10px] text-neutral-600 font-mono">
+              TOTAL: {logs.length}
+            </span>
+          )}
+        </div>
 
-        {dummyHistory.map((log) => {
-          const isSuccess = log.status === "SUCCESS";
-          return (
-            <div
-              key={log.id}
-              className={`w-full p-4 rounded-xl border bg-[#0A0A0A] flex flex-col gap-2 transition-all ${
-                isSuccess
-                  ? "border-neutral-800/80 hover:border-neutral-700"
-                  : "border-rose-500/20 bg-rose-500/[0.02]"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {isSuccess ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  ) : (
-                    <XCircle className="w-4 h-4 text-rose-400" />
-                  )}
-                  <span className="text-xs font-bold text-white tracking-wide">
-                    {log.din}
+        {isLoading ? (
+          <div className="w-full p-8 rounded-xl border border-neutral-800/80 bg-[#0A0A0A] flex flex-col items-center justify-center gap-2 text-neutral-500 text-xs">
+            <Clock className="w-5 h-5 animate-spin text-rose-500/70" />
+            <span>Loading donation logs...</span>
+          </div>
+        ) : paginatedLogs.length === 0 ? (
+          <div className="w-full p-8 rounded-xl border border-dashed border-neutral-800 bg-[#0A0A0A] flex flex-col items-center justify-center text-center gap-2">
+            <FileText className="w-6 h-6 text-neutral-600" />
+            <span className="text-xs font-semibold text-neutral-400">
+              No donation logs recorded yet
+            </span>
+            <p className="text-[11px] text-neutral-600 max-w-xs">
+              Upload your official e-RaktKosh donation certificate above to
+              verify and log your blood donation.
+            </p>
+          </div>
+        ) : (
+          paginatedLogs.map((log: any) => {
+            const isSuccess = log.status === 1;
+            const isFailed = log.status === 2;
+            const din = log.donationIdNumber || "UNVERIFIED CLAIM";
+            const donor = log.donorName
+              ? log.donorName.toUpperCase()
+              : "UNKNOWN";
+            const formattedDate = formatDate(log.donatedAtUtc);
+
+            return (
+              <div
+                key={log.id}
+                className={`w-full p-4 rounded-xl border bg-[#0A0A0A] flex flex-col gap-2 transition-all ${
+                  isSuccess
+                    ? "border-neutral-800/80 hover:border-neutral-700"
+                    : isFailed
+                      ? "border-rose-500/20 bg-rose-500/[0.02]"
+                      : "border-amber-500/20 bg-amber-500/[0.02]"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    {isSuccess ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    ) : isFailed ? (
+                      <XCircle className="w-4 h-4 text-rose-400" />
+                    ) : (
+                      <Clock className="w-4 h-4 text-amber-400" />
+                    )}
+                    <span className="text-xs font-bold text-white tracking-wide">
+                      {din}
+                    </span>
+                  </div>
+
+                  <span
+                    className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${
+                      isSuccess
+                        ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+                        : isFailed
+                          ? "bg-rose-500/10 border-rose-500/20 text-rose-400"
+                          : "bg-amber-500/10 border-amber-500/20 text-amber-400"
+                    }`}
+                  >
+                    {isSuccess
+                      ? "+1 CREDIT AWARDED"
+                      : isFailed
+                        ? "CLAIM REJECTED"
+                        : "VERIFYING"}
                   </span>
                 </div>
 
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${
-                    isSuccess
-                      ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                      : "bg-rose-500/10 border-rose-500/20 text-rose-400"
-                  }`}
-                >
-                  {isSuccess ? "+1 CREDIT AWARDED" : "CLAIM REJECTED"}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-1 border-t border-neutral-900">
-                <span>DONOR: {log.donorName.toUpperCase()}</span>
-                <span>DATE: {log.donatedAt}</span>
-              </div>
-
-              {!isSuccess && (
-                <div className="flex items-start gap-1.5 p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-[10px]">
-                  <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-400" />
-                  <span>{log.message}</span>
+                <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-1 border-t border-neutral-900">
+                  <span>DONOR: {donor}</span>
+                  <span>DATE: {formattedDate}</span>
                 </div>
+
+                {log.bloodBankLicense && (
+                  <div className="text-[10px] text-neutral-600">
+                    FACILITY LICENSE: {log.bloodBankLicense}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="w-full flex items-center justify-between pt-3 border-t border-neutral-900/80 mt-1">
+            <span className="text-[11px] text-neutral-500">
+              Page {currentPage} of {totalPages}
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="p-1.5 rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                aria-label="Previous Page"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`min-w-7 h-7 rounded-lg text-[11px] font-bold transition-colors ${
+                      currentPage === pageNum
+                        ? "bg-rose-600 text-white shadow-md shadow-rose-950/50"
+                        : "border border-neutral-800/80 bg-neutral-900/40 text-neutral-400 hover:text-white hover:bg-neutral-800"
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                ),
               )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="p-1.5 rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                aria-label="Next Page"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
-          );
-        })}
+          </div>
+        )}
       </div>
     </div>
   );
