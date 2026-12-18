@@ -16,6 +16,8 @@ export function useUploadCertificate() {
     mutationFn: (file: File) => uploadCert(file),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["userDonationLogs"] });
+
+      queryClient.invalidateQueries({ queryKey: ["useCurrentUser"] });
     },
   });
 }

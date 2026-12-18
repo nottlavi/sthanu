@@ -19,20 +19,29 @@ import {
   useUploadCertificate,
   useUserDonations,
 } from "../hooks/useUserDonation";
+import { useCurrentUser } from "@/features/auth/hooks/useCurrentUser";
 
 export default function DonationLogView() {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { data, isLoading } = useUserDonations();
+  const { data: user } = useCurrentUser();
   const { mutate: uploadCertificate, isPending: isUploading } =
     useUploadCertificate();
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 5;
 
-  // DUMMY STATE for previewing medical cooldown (Replace with real data later)
-  const isCooldownActive = false;
-  const cooldownDaysRemaining = 42;
+  const nextEligibleMs = user?.nextEligibleDonationDate
+    ? new Date(user.nextEligibleDonationDate).getTime()
+    : NaN;
+  const msRemaining = Number.isFinite(nextEligibleMs)
+    ? nextEligibleMs - Date.now()
+    : 0;
+  const isCooldownActive = msRemaining > 0;
+  const cooldownDaysRemaining = isCooldownActive
+    ? Math.ceil(msRemaining / (1000 * 60 * 60 * 24))
+    : 0;
 
   const logs = (data as any)?.items || [];
   const totalPages = Math.max(1, Math.ceil(logs.length / ITEMS_PER_PAGE));
@@ -97,6 +106,8 @@ export default function DonationLogView() {
     });
   };
 
+  console.log(user);
+
   return (
     <div className="p-4 sm:p-6 flex flex-col items-center justify-start min-h-[calc(100vh-8rem)] font-mono text-left select-none max-w-xl mx-auto w-full gap-5 pb-24">
       {/* Header */}
@@ -153,7 +164,7 @@ export default function DonationLogView() {
 
         <p className="text-[11px] text-neutral-400 leading-relaxed">
           {isCooldownActive
-            ? `Your body is replenishing iron and hemoglobin. You will be eligible to log your next whole-blood donation in ${cooldownDaysRemaining} days.`
+            ? `Your body is replenishing iron and hemoglobin. You will be eligible to log your next whole-blood donation in ${cooldownDaysRemaining} days (on ${formatDate(user?.nextEligibleDonationDate)}).`
             : "You have completed your mandatory 90-day medical interval. You are clear to log any recent verified donation."}
         </p>
       </div>

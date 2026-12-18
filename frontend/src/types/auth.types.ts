@@ -31,4 +31,5 @@ export interface User {
   userType?: number;
   createdAtUtc?: string;
   homeAddress: string;
+  nextEligibleDonationDate: string | null;
 }
