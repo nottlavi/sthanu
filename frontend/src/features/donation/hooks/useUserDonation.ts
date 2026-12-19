@@ -17,7 +17,9 @@ export function useUploadCertificate() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["userDonationLogs"] });
 
-      queryClient.invalidateQueries({ queryKey: ["useCurrentUser"] });
+      console.log("hello there");
+
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
     },
   });
 }
