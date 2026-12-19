@@ -218,6 +218,7 @@ public class DonationService : IDonationService
                 catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == "23505")
                 {
                     await transaction.RollbackAsync(ct);
+                    _dbContext.ChangeTracker.Clear();
                     _logger.LogWarning("Lock 3 Failure: Duplicate DIN claim attempted: {DIN}", din);
 
                     // Record the failed attempt outside the rolled-back transaction

@@ -52,6 +52,7 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.Entity<DonationLog>()
             .HasIndex(d => d.DonationIdNumber)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("\"Status\" = 1");
     }
 }
