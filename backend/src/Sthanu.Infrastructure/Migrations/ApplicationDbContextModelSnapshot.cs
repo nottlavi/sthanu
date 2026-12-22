@@ -155,7 +155,8 @@ namespace Sthanu.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DonationIdNumber")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1");
 
                     b.HasIndex("UserId");
 

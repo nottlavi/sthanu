@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using iText.Bouncycastle.Crypto;
 using iText.Bouncycastle.X509;
 using iText.Kernel.Crypto;
@@ -32,8 +32,11 @@ public class Program
 
         GenerateSignedPdf("valid_cert_1.pdf", "ERK/2026/100001", "Lavi Arora63", DateTime.UtcNow.AddDays(-2), govKey, govCert);
         GenerateSignedPdf("valid_cert_2.pdf", "ERK/2026/100002", "Lavi Arora64", DateTime.UtcNow.AddDays(-5), govKey, govCert);
-        GenerateSignedPdf("valid_cert_3.pdf", "ERK/2026/100003", "Vikram Deshmukh", DateTime.UtcNow.AddDays(-10), govKey, govCert);
-        GenerateSignedPdf("valid_cert_4.pdf", "ERK/2026/100004", "Ananya Joshi", DateTime.UtcNow.AddDays(-1), govKey, govCert);
+        GenerateSignedPdf("valid_cert_3.pdf", "ERK/2026/100003", "Lavi Arora65", DateTime.UtcNow.AddDays(-10), govKey, govCert);
+        GenerateSignedPdf("valid_cert_4.pdf", "ERK/2026/100004", "Lavi Arora66", DateTime.UtcNow.AddDays(-1), govKey, govCert);
+        GenerateSignedPdf("valid_cert_5.pdf", "ERK/2026/100005", "Lavi Arora66", DateTime.UtcNow, govKey, govCert);
+        GenerateSignedPdf("valid_cert_6.pdf", "ERK/2026/100006", "Lavi Arora67", DateTime.UtcNow.AddDays(-1), govKey, govCert);
+        GenerateSignedPdf("valid_cert_7.pdf", "ERK/2026/100007", "Lavi Arora67", DateTime.UtcNow, govKey, govCert);
 
         GenerateSignedPdf("untrusted_signer.pdf", "ERK/2026/200001", "Malicious User", DateTime.UtcNow.AddDays(-1), fakeKey, fakeCert);
 

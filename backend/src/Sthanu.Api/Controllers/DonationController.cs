@@ -22,6 +22,7 @@ public class DonationController : ControllerBase
     }
 
     [HttpPost("log")]
+    [Consumes("multipart/form-data")]
     public async Task<IActionResult> LogDonationAsync(IFormFile file, CancellationToken ct)
     {
         var user = await GetCurrentUserAsync();
@@ -36,6 +37,7 @@ public class DonationController : ControllerBase
         }
 
         await using var stream = file.OpenReadStream();
+
         var result = await _donationService.VerifyAndLogDonationAsync(user.Id, stream, ct);
 
         if (!result.IsTamperFree || !result.IsIssuerTrusted)
@@ -46,9 +48,24 @@ public class DonationController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("my-logs")]
+    public async Task<IActionResult> GetUserDonations()
+    {
+        var user = await GetCurrentUserAsync();
+
+        if (user == null)
+        {
+            return Unauthorized(new { message = "User not found." });
+        }
+
+        var result = await _donationService.GetUserDonations(user.Id);
+
+        return Ok(result);
+    }
+
     private async Task<User?> GetCurrentUserAsync()
     {
-        var phone = User.FindFirst("phone")?.Value 
+        var phone = User.FindFirst("phone")?.Value
                    ?? User.FindFirst(ClaimTypes.MobilePhone)?.Value;
 
         if (string.IsNullOrEmpty(phone)) return null;
