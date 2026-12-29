@@ -72,6 +72,7 @@ builder.Services.AddScoped<IIncidentService, IncidentService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IDonationService, DonationService>();
 builder.Services.AddScoped<ILeaderBoardService, LeaderBoardService>();
+builder.Services.AddScoped<IReservationService, ReservationService>();
 
 var supabaseUrl = builder.Configuration["Supabase:Url"];
 

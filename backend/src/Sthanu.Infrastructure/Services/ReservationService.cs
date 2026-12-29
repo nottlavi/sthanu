@@ -18,9 +18,53 @@ public class ReservationService : IReservationService
         _redis = redis.GetDatabase();
     }
 
-    public Task<ReservationResponse> ReserveAsync(Guid userId, ReserveBloodRequest request, CancellationToken ct = default)
+    public async Task<ReservationResponse> ReserveAsync(Guid userId, ReserveBloodRequest request, CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        var incident = await _db.Incidents.FirstOrDefaultAsync(
+            i => i.Id == request.IncidentId && i.UserId == userId, ct);
+
+        if (incident == null || incident.Status != IncidentStatus.Active)
+        {
+            return new ReservationResponse(false, "Active incident not found.", null, null, null, 0, null, "Invalid");
+        }
+
+        if (incident.IncidentType != IncidentType.Blood || !incident.BloodGroup.HasValue)
+        {
+            return new ReservationResponse(false, "Blood group is required for blood reservation.", null, null, null, 0, null, "Invalid");
+        }
+
+        var facility = await _db.Facilities.FirstOrDefaultAsync(f => f.Id == request.FacilityId, ct);
+        if (facility == null)
+        {
+            return new ReservationResponse(false, "Facility not found.", null, null, null, 0, null, "Invalid");
+        }
+
+        var bloodGroup = incident.BloodGroup.Value;
+        var requestedUnits = incident.UnitsRequired ?? 1;
+        var available = await GetAvailableUnitsAsync(facility.Id, bloodGroup, ct);
+
+        if (available <= 0)
+        {
+            return new ReservationResponse(false, "No units currently available at this facility.", facility.Id, facility.FacilityName, bloodGroup, 0, null, "Unavailable");
+        }
+
+        var unitsToHold = Math.Min(requestedUnits, available);
+        var ttl = TimeSpan.FromMinutes(20);
+        var expiresAt = DateTime.UtcNow.Add(ttl);
+
+        await _redis.StringSetAsync(HoldKey(facility.Id, bloodGroup, incident.Id.ToString()), unitsToHold, ttl);
+        await _redis.SetAddAsync(IndexKey(facility.Id, bloodGroup), incident.Id.ToString());
+
+        return new ReservationResponse(
+            true,
+            $"Reserved {unitsToHold} unit(s) for 20 minutes.",
+            facility.Id,
+            facility.FacilityName,
+            bloodGroup,
+            unitsToHold,
+            expiresAt,
+            "Active"
+        );
     }
 
     public async Task<int> GetAvailableUnitsAsync(Guid facilityId, BloodGroup bloodGroup, CancellationToken ct = default)
