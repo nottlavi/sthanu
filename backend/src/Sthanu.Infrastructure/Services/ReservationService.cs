@@ -41,7 +41,8 @@ public class ReservationService : IReservationService
 
         var bloodGroup = incident.BloodGroup.Value;
         var requestedUnits = incident.UnitsRequired ?? 1;
-        var available = await GetAvailableUnitsAsync(facility.Id, bloodGroup, ct);
+        var stock = await GetAvailableUnitsAsync(facility.Id, bloodGroup, ct);
+        var available = stock.Available;
 
         if (available <= 0)
         {
@@ -67,14 +68,15 @@ public class ReservationService : IReservationService
         );
     }
 
-    public async Task<int> GetAvailableUnitsAsync(Guid facilityId, BloodGroup bloodGroup, CancellationToken ct = default)
+
+    public async Task<StockAvailabilityResponse> GetAvailableUnitsAsync(Guid facilityId, BloodGroup bloodGroup, CancellationToken ct = default)
     {
         var postStock = await _db.BloodUnits.FirstOrDefaultAsync(
             b => b.FacilityId == facilityId && b.BloodGroup == bloodGroup, ct);
 
         if (postStock == null || postStock.Quantity <= 0)
         {
-            return 0;
+            return new StockAvailabilityResponse(0, 0, 0);
         }
 
         var activeIds = await _redis.SetMembersAsync(IndexKey(facilityId, bloodGroup));
@@ -95,7 +97,8 @@ public class ReservationService : IReservationService
             }
         }
 
-        return Math.Max(0, postStock.Quantity - totalHeld);
+        var available = Math.Max(0, postStock.Quantity - totalHeld);
+        return new StockAvailabilityResponse(postStock.Quantity, totalHeld, available);
     }
 
     public Task<ReservationResponse> ConfirmPickupAsync(Guid facilityId, Guid incidentId, CancellationToken ct = default)

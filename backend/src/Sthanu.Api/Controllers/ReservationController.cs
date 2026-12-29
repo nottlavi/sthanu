@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sthanu.Application.DTOs;
 using Sthanu.Application.Interfaces;
 using Sthanu.Domain.Entities;
+using Sthanu.Domain.Enums;
 
 namespace Sthanu.Api.Controllers;
 
@@ -40,6 +41,22 @@ public class ReservationController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    [HttpGet("available")]
+    public async Task<IActionResult> GetStockAsync([FromQuery] Guid facilityId, [FromQuery] BloodGroup bloodGroup)
+    {
+        try
+        {
+            var stat = await _reservationService.GetAvailableUnitsAsync(facilityId, bloodGroup);
+
+            return Ok(stat);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+
     }
 
     private async Task<User?> GetCurrentUserAsync()

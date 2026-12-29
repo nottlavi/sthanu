@@ -17,3 +17,9 @@ public record ReservationResponse(
     DateTime? ExpiresAtUtc,
     string Status
 );
+
+public record StockAvailabilityResponse(
+    int TotalStock,
+    int CurrentlyLocked,
+    int Available
+);
