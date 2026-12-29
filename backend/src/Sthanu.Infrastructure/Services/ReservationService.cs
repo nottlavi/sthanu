@@ -1,3 +1,4 @@
+using iText.Kernel.Colors;
 using Microsoft.EntityFrameworkCore;
 using StackExchange.Redis;
 using Sthanu.Application.DTOs;
@@ -101,9 +102,69 @@ public class ReservationService : IReservationService
         return new StockAvailabilityResponse(postStock.Quantity, totalHeld, available);
     }
 
-    public Task<ReservationResponse> ConfirmPickupAsync(Guid facilityId, Guid incidentId, CancellationToken ct = default)
+    public async Task<ReservationResponse> ConfirmPickupAsync(Guid facilityId, Guid incidentId, CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        var incident = await _db.Incidents.FirstOrDefaultAsync(i => i.Id == incidentId, ct);
+
+        if (incident == null) return new ReservationResponse(
+           false, "no active incident", facilityId, null, null, 0, null, "Invalid"
+        );
+
+        if (incident.Status != IncidentStatus.Active) return new ReservationResponse(false, "incident is not active", facilityId, null, null, 0, null, "Invalid");
+
+        if (!incident.BloodGroup.HasValue)
+        {
+            return new ReservationResponse(false, "Blood group is required for blood pickup.", facilityId, null, null, 0, null, "Invalid");
+        }
+
+        var bloodGroup = incident.BloodGroup.Value;
+        var holdKey = HoldKey(facilityId, bloodGroup, incident.Id.ToString());
+        var indexKey = IndexKey(facilityId, bloodGroup);
+
+        var holdValue = await _redis.StringGetAsync(holdKey);
+
+        if (!holdValue.HasValue)
+        {
+            await _redis.SetRemoveAsync(indexKey, incidentId.ToString());
+
+            return new ReservationResponse(false, "Reservation expired or not found.", facilityId, null, bloodGroup, 0, null, "Expired");
+        }
+
+        if (!int.TryParse(holdValue.ToString(), out var unitsReserved) || unitsReserved <= 0)
+        {
+            await _redis.KeyDeleteAsync(holdKey);
+            await _redis.SetRemoveAsync(indexKey, incidentId.ToString());
+
+            return new ReservationResponse(false, "Invalid reservation value.", facilityId, null, bloodGroup, 0, null, "Invalid");
+        }
+
+        var bloodUnit = await _db.BloodUnits.FirstOrDefaultAsync(
+            b => b.FacilityId == facilityId && b.BloodGroup == bloodGroup, ct);
+
+        if (bloodUnit == null)
+        {
+            return new ReservationResponse(false, "Blood stock record not found for this facility.", facilityId, null, bloodGroup, 0, null, "Invalid");
+        }
+
+        var facility = await _db.Facilities.FirstOrDefaultAsync(f => f.Id == facilityId, ct);
+
+        bloodUnit.Quantity = Math.Max(0, bloodUnit.Quantity - unitsReserved);
+        incident.Status = IncidentStatus.Resolved;
+        await _db.SaveChangesAsync(ct);
+
+        await _redis.KeyDeleteAsync(holdKey);
+        await _redis.SetRemoveAsync(indexKey, incidentId.ToString());
+
+        return new ReservationResponse(
+            true,
+            $"Pickup confirmed for {unitsReserved} unit(s).",
+            facilityId,
+            facility?.FacilityName,
+            bloodGroup,
+            unitsReserved,
+            null,
+            "Confirmed"
+        );
     }
 
     public Task<ReservationResponse> ReleaseAsync(Guid userId, Guid incidentId, CancellationToken ct = default)

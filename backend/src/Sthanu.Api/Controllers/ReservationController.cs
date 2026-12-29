@@ -59,6 +59,26 @@ public class ReservationController : ControllerBase
 
     }
 
+    [HttpPost("confirm")]
+    [Authorize]
+    public async Task<IActionResult> ConfirmPickupAsync([FromBody] ReserveBloodRequest request, CancellationToken ct)
+    {
+        var user = await GetCurrentUserAsync();
+        if (user == null) return Unauthorized(new { message = "User not found." });
+
+        try
+        {
+            var stat = await _reservationService.ConfirmPickupAsync(request.FacilityId, request.IncidentId, ct);
+            if (!stat.Success) return BadRequest(stat);
+
+            return Ok(stat);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     private async Task<User?> GetCurrentUserAsync()
     {
         var phone = User.FindFirst("phone")?.Value ?? User.FindFirst(ClaimTypes.MobilePhone)?.Value;
